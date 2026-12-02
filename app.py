@@ -142,11 +142,12 @@ def performance_table(rets, rf, benchmark):
     table = {}
     for name, r in rets.items():
         if name == benchmark:
-            alpha, beta, t_alpha, info = np.nan, np.nan, np.nan, np.nan
+            alpha, beta, t_alpha, info, te = np.nan, 1.0, np.nan, np.nan, np.nan
         else:
             alpha, beta, t_alpha = alpha_beta(r, rets[benchmark], rf)
             active = r - rets[benchmark]
-            info = k * active.mean() / (np.sqrt(k) * active.std())
+            te = np.sqrt(k) * active.std()
+            info = k * active.mean() / te
         table[name] = {
             "Average return (% p.a.)": 100 * k * r.mean(),
             "CAGR (% p.a.)": 100 * ((1 + r).prod() ** (k / len(r)) - 1),
@@ -156,6 +157,7 @@ def performance_table(rets, rf, benchmark):
             "Alpha t-stat": t_alpha,
             "Beta": beta,
             "Information ratio": info,
+            "Tracking error (% p.a.)": 100 * te,
             "Max drawdown (%)": 100 * drawdowns(r).min(),
         }
     return pd.DataFrame(table)
@@ -330,7 +332,7 @@ def plot_growth(rets):
         fig.add_scatter(x=wealth.index, y=wealth[column], name=column, line=LINES[column],
                         hovertemplate="$%{y:.2f}")
     ticks = [t for t in (0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100) if wealth.min().min() * 0.9 <= t <= wealth.max().max() * 1.1]
-    fig.update_yaxes(type="log", tickvals=ticks, ticktext=[f"${t:g}" for t in ticks], title="Value of $1 invested")
+    fig.update_yaxes(type="log", tickvals=ticks, ticktext=[f"${t:g}" for t in ticks], title="Value of $1 invested (log scale)")
     return style_figure(fig)
 
 
@@ -501,14 +503,16 @@ st.write("")
 tab_perf, tab_years, tab_costs, tab_hold, tab_sat = st.tabs(["Performance", "Calendar years", "Costs", "Holdings", "Satellite"])
 
 chart_columns = [NET] + benches
-names = {NET: "the strategy", BENCHMARK: "SPY", EW: "equal-weight sectors"}
+names = {GROSS: "the strategy before costs", NET: "the strategy after costs", BENCHMARK: "SPY",
+         EW: "equal-weight sectors"}
 
 with tab_perf:
     with st.container(key="card_growth"):
         st.markdown("### Growth of \\$1")
-        st.plotly_chart(plot_growth(monthly[chart_columns]), width="stretch", config={"displayModeBar": False})
-        final = wealth_index(monthly[chart_columns]).iloc[-1]
-        grew = [f"<b>&#36;{final[c]:.2f}</b> in {names[c]}" for c in chart_columns]
+        growth_columns = [GROSS] + chart_columns   # gross and net, as in Figure 1
+        st.plotly_chart(plot_growth(monthly[growth_columns]), width="stretch", config={"displayModeBar": False})
+        final = wealth_index(monthly[growth_columns]).iloc[-1]
+        grew = [f"<b>&#36;{final[c]:.2f}</b> in {names[c]}" for c in growth_columns]
         st.markdown(f'<p class="caption">&#36;1 invested in {monthly.index[0]:%B %Y} grew to {", ".join(grew[:-1])} and {grew[-1]}.</p>',
                     unsafe_allow_html=True)
     st.write("")
@@ -518,7 +522,7 @@ with tab_perf:
     st.write("")
     with st.container(key="card_table"):
         st.markdown("### All measures")
-        full = performance_table(monthly[[NET, GROSS, BENCHMARK, EW]], rf, BENCHMARK)
+        full = performance_table(monthly[[GROSS, NET, BENCHMARK, EW]], rf, BENCHMARK)
         st.markdown(html_table(show(full), highlight=NET), unsafe_allow_html=True)
         st.markdown(f'<p class="caption" style="margin-top:0.8rem">Alpha, beta and information ratio are measured against {BENCHMARK}. '
                     "Averages are monthly means × 12, volatility is the monthly standard deviation × √12, and the "
@@ -578,11 +582,9 @@ with tab_sat:
             "SPY only": monthly[BENCHMARK],
             f"{1 - weight:.0%} SPY + {weight:.0%} strategy": (1 - weight) * monthly[BENCHMARK] + weight * monthly[NET],
         })
-        rows = ["Average return (% p.a.)", "Volatility (% p.a.)", "Sharpe ratio", "Max drawdown (%)", "Alpha (% p.a.)", "Information ratio"]
+        rows = ["Average return (% p.a.)", "Volatility (% p.a.)", "Sharpe ratio", "Max drawdown (%)", "Alpha (% p.a.)", "Information ratio",
+        "Tracking error (% p.a.)"]
         sat = performance_table(blend, rf, "SPY only").loc[rows]
-        sat.loc["Tracking error (% p.a.)"] = [
-            np.nan if name == "SPY only" else 100 * np.sqrt(PERIODS_PER_YEAR) * (r - blend["SPY only"]).std()
-            for name, r in blend.items()]
         st.markdown(html_table(show(sat), highlight=blend.columns[1]), unsafe_allow_html=True)
         st.markdown('<p class="caption" style="margin-top:0.8rem">The blend is rebalanced every month. The cost of that second rebalance is not included.</p>',
                     unsafe_allow_html=True)

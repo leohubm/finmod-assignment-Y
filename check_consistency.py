@@ -65,7 +65,7 @@ def main():
     model = app["build_model"](prices, returns, app["N_HOLD"], app["LOOKBACK"], app["SKIP"], sample)
     monthly = app["monthly_returns"](model, returns, sample, app["COST_BPS"])
     close(monthly, namespace["monthly"], "monthly returns")
-    app_table1 = app["performance_table"](monthly[[app["NET"], app["GROSS"], app["BENCHMARK"], app["EW"]]], rf, app["BENCHMARK"])
+    app_table1 = app["performance_table"](monthly[[app["GROSS"], app["NET"], app["BENCHMARK"], app["EW"]]], rf, app["BENCHMARK"])
     close(app_table1, namespace["table1"], "Table 1")
     cost_returns = pd.DataFrame({f"{b} bp": app["net_returns"](model["gross"], model["turnover"], b) for b in app["COST_LEVELS_BPS"]})
     cost_returns[app["BENCHMARK"]] = monthly[app["BENCHMARK"]]
