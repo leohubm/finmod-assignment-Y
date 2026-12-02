@@ -6,6 +6,7 @@ notebook's tables. Never edit that block here only: change the notebook first, t
 """
 import base64
 import html
+import time
 from pathlib import Path
 
 import numpy as np
@@ -181,6 +182,17 @@ def show(table, precision=2):
 def load_data():
     """Month-end prices, simple monthly returns and the lagged monthly risk-free return (as in the notebook)."""
     daily = download_prices(SECTORS + [BENCHMARK], START_DATE, END_DATE)
+    # yfinance does not raise when Yahoo refuses a ticker (common on shared cloud IPs): the column is
+    # just empty. Retry those tickers, then raise, because st.cache_data would keep a bad result for a day.
+    for attempt in range(3):
+        missing = [t for t in daily if daily[t].isna().all()]
+        if not missing:
+            break
+        time.sleep(2 + 3 * attempt)
+        daily[missing] = download_prices(missing, START_DATE, END_DATE).reindex(daily.index)
+    missing = [t for t in daily if daily[t].isna().all()]
+    if missing:
+        raise RuntimeError(f"Yahoo Finance returned no prices for {', '.join(missing)}")
     yield_daily = download_fred(RF_SERIES, START_DATE, END_DATE)
     prices = daily.resample("ME").last()
     returns = prices / prices.shift(1) - 1
