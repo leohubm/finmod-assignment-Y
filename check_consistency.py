@@ -29,7 +29,9 @@ def functions(source):
 
 def main():
     root = os.getcwd()
-    cells = [("".join(c["source"])) for c in json.load(open("notebook.ipynb"))["cells"] if c["cell_type"] == "code"]
+    # shell lines such as "!pip install" only run in Jupyter/Colab, so they are dropped here
+    cells = ["".join(line for line in c["source"] if not line.lstrip().startswith(("!", "%")))
+             for c in json.load(open("notebook.ipynb"))["cells"] if c["cell_type"] == "code"]
     notebook_functions = {}
     for cell in cells:
         notebook_functions.update(functions(cell))
