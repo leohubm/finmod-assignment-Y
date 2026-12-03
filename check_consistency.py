@@ -1,7 +1,7 @@
 """Check that app.py and notebook.ipynb give the same results.
 
 1. Every calculation function shared with the notebook has identical source code.
-2. The app's results at the default settings equal the notebook's tables (Tables 1, 4 and 7).
+2. The app's results at the default settings equal the notebook's tables (Tables 3 and 4).
 3. At non-default settings the app equals the notebook's `variant_returns`.
 
 Run from the repository root: python check_consistency.py (downloads data, needs internet).
@@ -66,16 +66,12 @@ def main():
     monthly = app["monthly_returns"](model, returns, sample, app["COST_BPS"])
     close(monthly, namespace["monthly"], "monthly returns")
     app_table1 = app["performance_table"](monthly[[app["GROSS"], app["NET"], app["BENCHMARK"], app["EW"]]], rf, app["BENCHMARK"])
-    close(app_table1, namespace["table1"], "Table 1")
+    close(app_table1, namespace["table3"], "Table 3")
     cost_returns = pd.DataFrame({f"{b} bp": app["net_returns"](model["gross"], model["turnover"], b) for b in app["COST_LEVELS_BPS"]})
     cost_returns[app["BENCHMARK"]] = monthly[app["BENCHMARK"]]
     rows = ["Average return (% p.a.)", "Sharpe ratio", "Alpha (% p.a.)", "Alpha t-stat", "Information ratio"]
-    close(app["performance_table"](cost_returns, rf, app["BENCHMARK"]).loc[rows], namespace["table3"], "Table 4 (costs)")
-    blend = pd.DataFrame({"SPY only": monthly[app["BENCHMARK"]],
-                          "85% SPY + 15% strategy": 0.85 * monthly[app["BENCHMARK"]] + 0.15 * monthly[app["NET"]]})
-    theirs = namespace["blend_returns"][["SPY only", "85% SPY + 15% strategy"]]
-    close(app["performance_table"](blend, rf, "SPY only"), namespace["performance_table"](theirs, rf, "SPY only"), "satellite blend")
-    print("2. default settings: monthly returns, Table 1, the cost table and the 15% satellite blend equal the notebook's")
+    close(app["performance_table"](cost_returns, rf, app["BENCHMARK"]).loc[rows], namespace["table4"], "Table 4 (costs)")
+    print("2. default settings: monthly returns, Table 3 and the cost table (Table 4) equal the notebook's")
 
     # 3. other settings against the notebook's variant_returns, on the common months
     for n, lookback, skip, cost in [(2, 6, 1, 25), (4, 9, 0, 0), (5, 3, 1, 50), (3, 12, 0, 10)]:

@@ -47,7 +47,6 @@ COST_BPS = 10
 PERIODS_PER_YEAR = 12
 
 COST_LEVELS_BPS = [0, 10, 25, 50]
-SATELLITE_DEFAULT = 15   # percent of the portfolio held in the strategy
 
 NET, GROSS, EW = "Strategy (net)", "Strategy (gross)", "Equal-weight sectors (net)"
 
@@ -392,19 +391,6 @@ def plot_signal(signal_row, held):
     return style_figure(fig, height=420, legend=False)
 
 
-def plot_relative(rets, reference):
-    """Growth of 1 of each portfolio divided by the growth of 1 of the reference portfolio (as Figure 7)."""
-    wealth = wealth_index(rets)
-    relative = wealth.div(wealth[reference], axis=0).drop(columns=reference)
-    fig = go.Figure()
-    for column in relative:
-        line = LINES.get(column, dict(color="#4D4D4D", width=2.2, dash="dashdot"))
-        fig.add_scatter(x=relative.index, y=relative[column], name=column, line=line, hovertemplate="%{y:.2f}")
-    fig.add_hline(y=1, line=dict(color="black", width=1))
-    fig.update_yaxes(title="Growth relative to SPY only")
-    return style_figure(fig, height=340)
-
-
 def signed(x, digits=1, unit="%"):
     return f"{x:+.{digits}f}{unit}"
 
@@ -512,7 +498,7 @@ for column, (name, value, notes) in zip(st.columns(6, gap="small"), tiles):
 st.write("")
 
 # --- tabs -------------------------------------------------------------------------------------
-tab_perf, tab_years, tab_costs, tab_hold, tab_sat = st.tabs(["Performance", "Calendar years", "Costs", "Holdings", "Satellite"])
+tab_perf, tab_years, tab_costs, tab_hold = st.tabs(["Performance", "Calendar years", "Costs", "Holdings"])
 
 chart_columns = [NET] + benches
 names = {GROSS: "the strategy before costs", NET: "the strategy after costs", BENCHMARK: "SPY",
@@ -521,7 +507,7 @@ names = {GROSS: "the strategy before costs", NET: "the strategy after costs", BE
 with tab_perf:
     with st.container(key="card_growth"):
         st.markdown("### Growth of \\$1")
-        growth_columns = [GROSS] + chart_columns   # gross and net, as in Figure 1
+        growth_columns = [GROSS] + chart_columns   # gross and net, as in Figure 2
         st.plotly_chart(plot_growth(monthly[growth_columns]), width="stretch", config={"displayModeBar": False})
         final = wealth_index(monthly[growth_columns]).iloc[-1]
         grew = [f"<b>&#36;{final[c]:.2f}</b> in {names[c]}" for c in growth_columns]
@@ -585,30 +571,6 @@ with tab_hold:
             st.markdown(html_table(current, left=("Name",)), unsafe_allow_html=True)
             st.markdown(f'<p class="caption" style="margin-top:0.8rem">Chosen with prices up to {model["signal"].index[-1]:%d %B %Y}. '
                         "Real Estate and Communication Services join the ranking once they have enough history.</p>", unsafe_allow_html=True)
-
-with tab_sat:
-    with st.container(key="card_satellite"):
-        st.markdown("### As a satellite next to a core S&P 500 position")
-        weight = st.slider("Share of the portfolio in the strategy", 0, 50, SATELLITE_DEFAULT, step=5, format="%d%%") / 100
-        blend = pd.DataFrame({
-            "SPY only": monthly[BENCHMARK],
-            f"{1 - weight:.0%} SPY + {weight:.0%} strategy": (1 - weight) * monthly[BENCHMARK] + weight * monthly[NET],
-        })
-        rows = ["Average return (% p.a.)", "Volatility (% p.a.)", "Sharpe ratio", "Max drawdown (%)", "Alpha (% p.a.)", "Information ratio",
-        "Tracking error (% p.a.)"]
-        sat = performance_table(blend, rf, "SPY only").loc[rows]
-        st.markdown(html_table(show(sat), highlight=blend.columns[1]), unsafe_allow_html=True)
-        st.markdown('<p class="caption" style="margin-top:0.8rem">The blend is rebalanced every month. The cost of that second rebalance is not included.</p>',
-                    unsafe_allow_html=True)
-    st.write("")
-    with st.container(key="card_relative"):
-        st.markdown("### Growth relative to SPY alone")
-        st.plotly_chart(plot_relative(blend.assign(**{NET: monthly[NET]}), "SPY only"), width="stretch",
-                        config={"displayModeBar": False})
-        final = wealth_index(blend).iloc[-1]
-        st.markdown(f'<p class="caption">Above 1, the portfolio is ahead of SPY alone since {monthly.index[0]:%B %Y}. '
-                    f"&#36;1 invested grew to <b>&#36;{final.iloc[1]:.2f}</b> in the blend and <b>&#36;{final.iloc[0]:.2f}</b> in SPY alone.</p>",
-                    unsafe_allow_html=True)
 
 st.markdown(
     '<p class="caption" style="margin-top:2.2rem; text-align:center">Data: Yahoo Finance (adjusted close, USD) and FRED. '
